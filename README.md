@@ -7,6 +7,8 @@ kulkevat allasi juuri silloin, kun ne kulkevat oikeastikin.
 
 ![Pendolino pöllyttää lunta](kuvat/pendolino.jpg)
 
+[Katso traileri YouTubessa](https://www.youtube.com/watch?v=Slj1hF2KKGg)
+
 | | |
 |---|---|
 | ![Tavarajuna talvisessa metsässä](kuvat/tavarajuna.jpg) | ![Kouvolan ratapiha](kuvat/ratapiha.jpg) |
@@ -29,15 +31,22 @@ kulkevat allasi juuri silloin, kun ne kulkevat oikeastikin.
 
 ## Asennus
 
-Tarvitset Windowsin, MSFS 2024:n, [Python 3.12:n](https://www.python.org/downloads/) tai uudemman ja MSFS 2024 SDK:n
-(simussa: *Options → General → Developers → Developer Mode*, sitten valikosta *Help → SDK Installer*). Pythonin lisäpaketteja ei tarvita.
+Tarvitset vain Windowsin, MSFS 2024:n ja verkkoyhteyden. Ohjelma, Python ja SimConnect ovat valmiissa paketissa.
 
-1. Lataa uusin **Kiskoilla-paketit.zip** sivulta [Releases](../../releases) ja pura sen kansiot simun `Community`-kansioon.
-2. Lataa tämä repo (*Code → Download ZIP*) ja pura se haluamaasi kansioon.
-3. Käynnistä simu ja lataa lento Suomeen.
-4. Aja `junat.bat`. Ctrl+C lopettaa ja poistaa junat.
+1. Lataa **Kiskoilla-0.1.0-flightsim.zip** sivulta [Releases](../../releases/latest) ja pura sen koko sisältö simun `Community`-kansioon.
+   Kansioita tulee kuusi: `kiskoilla` ja viisi, joiden nimi alkaa `harraste-suomi-`.
+2. Käynnistä simu ja lataa lento Suomeen.
+3. Kaksoisnapsauta `Community\kiskoilla\Kiskoilla.bat`. Ctrl+C ikkunassa lopettaa ja poistaa junat.
+
+**Junat aina simun mukana:** kaksoisnapsauta kerran `Community\kiskoilla\Autostart.bat` ja vastaa K. Sama tiedosto poistaa automaattikäynnistyksen.
 
 Ensimmäisellä kerralla uudella alueella junien ilmestyminen kestää hetken, koska raiteet haetaan verkosta.
+
+### Lähdekoodista
+
+Asenna [Python 3.12](https://www.python.org/downloads/) tai uudempi ja MSFS 2024 SDK (simussa *Options → General → Developers → Developer Mode*,
+sitten valikosta *Help → SDK Installer*). Pura `harraste-suomi-`-kansiot samasta zipistä Communityyn, lataa tämä repo ja aja `junat.bat`.
+Automaattikäynnistys: `python autostart.py`.
 
 ### Jos jokin ei löydy
 
@@ -59,7 +68,8 @@ Kaikki valinnat: `python junat.py --help`. Tarkemmat ohjeet, myös ratojen mitta
 
 ### Poistaminen
 
-Poista `Community`-kansiosta kansiot, joiden nimi alkaa `harraste-suomi-`.
+Ota automaattikäynnistys ensin pois `Autostart.bat`-tiedostolla, jos se on käytössä. Poista sitten `Community`-kansiosta `kiskoilla` ja
+kansiot, joiden nimi alkaa `harraste-suomi-`.
 
 ## Mallien rakentaminen itse
 
@@ -94,6 +104,8 @@ Koodi ja mallit: [MIT](LICENSE).
 - Lumensyvyys: Ilmatieteen laitoksen avoin data, CC BY 4.0
 - Mittaamattomat koealueet: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Mapzen), sisältää EU-DEM-aineistoa, joka on tuotettu Copernicus-tiedoista
 
+Valmiissa paketissa ovat mukana myös Python (Python Software Foundation, lisenssi paketissa) ja muuttamaton SimConnect.dll (Microsoft, MSFS 2024 SDK).
+
 Kiskoilla on epävirallinen harrasteprojekti. Microsoft, Asobo, VR ja Fintraffic eivät ole tehneet eivätkä hyväksyneet sitä.
 Junien ulkoasu on arvioitu valokuvista, eikä malleissa ole yhtiöiden logoja. Tuotenimet kuuluvat omistajilleen.
 
@@ -104,9 +116,11 @@ Ohjelma on tarkoitettu vain simulaattoriin. Älä käytä sen tietoja oikeaan li
 Kiskoilla shows real Finnish trains at their live positions in Microsoft Flight Simulator 2024, using Fintraffic open data.
 It adds its own train models, plus rails, bridges, catenary and rail yards for the whole country.
 
-1. Install Python 3.12 or newer and the MSFS 2024 SDK.
-2. Download **Kiskoilla-paketit.zip** from [Releases](../../releases) and extract its folders into your `Community` folder.
-3. Download this repository, start a flight in Finland and run `junat.bat`. Press Ctrl+C to stop.
+1. Download **Kiskoilla-0.1.0-flightsim.zip** from [Releases](../../releases/latest) and extract everything into your `Community` folder.
+2. Start a flight in Finland and double-click `Community\kiskoilla\Kiskoilla.bat`. Press Ctrl+C in its window to stop.
+3. Optional: run `Autostart.bat` in the same folder once to start the trains with the simulator.
+
+Nothing else has to be installed.
 
 Trains run about 18 seconds behind reality. Freight consists are randomised because no open data exists for them, and some tank
 trains between Kerava and Sköldvik are invented (`--sailiojunat ei` turns them off). The program, code and documentation are in Finnish.

@@ -3,6 +3,7 @@ import math
 import re
 import json
 import struct
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -395,6 +396,44 @@ class ReaaliaikaTestit(unittest.TestCase):
         self.assertAlmostEqual(aurinko(60.45, 22.26, 353, (13 + 26 / 60) * 3600), -.8, delta=.6)  # auringonlasku 15.26
         self.assertEqual([pimeys(h) for h in (20, 0, -10)], [0, 1, 2])
         self.assertEqual((pimeys(1.2, 1), pimeys(1.2, 0), pimeys(-4.8, 2)), (1, 0, 2))
+
+    def test_automaattikaynnistys(self):
+        """Muiden ohjelmien rivit säilyvät merkilleen, ja poisto palauttaa tiedoston entiselleen."""
+        import autostart as A
+        muut = "    <Launch.Addon>\r\n        <Name>Toinen ä</Name>\r\n        <Path>C:\\a & b.exe</Path>\r\n    </Launch.Addon>\r\n".replace("&", "&amp;")
+        python = Path("C:\\Pelit & ä ☃\\python.exe")
+        for merkisto in ("utf-8", "utf-8-sig", "windows-1252"):
+            alku = (A.POHJA.replace("\n", "\r\n").replace("utf-8", merkisto.replace("-sig", "")).replace("</SimBase", muut + "</SimBase")).encode(merkisto)
+            with tempfile.TemporaryDirectory() as d:
+                f = Path(d) / "exe.xml"
+                f.write_bytes(alku)
+                for _ in range(2):  # toinen kerta ei lisää samaa riviä uudelleen
+                    A.aseta(f, True, python)
+                    self.assertTrue(A.kaytossa(f))
+                r = A.ET.fromstring(f.read_bytes())
+                self.assertEqual([x.findtext("Name") for x in r.findall("Launch.Addon")], ["Toinen ä", "Kiskoilla"])
+                self.assertEqual(r.findall("Launch.Addon")[1].findtext("Path"), str(python))
+                A.aseta(f, False, python)
+                self.assertEqual(f.read_bytes(), alku)
+                f.write_bytes(b"<rikki")
+                self.assertRaises(A.ET.ParseError, A.aseta, f, True, python)
+                self.assertEqual(f.read_bytes(), b"<rikki")
+                f.unlink()
+                A.aseta(f, False, python)
+                self.assertFalse(f.exists())
+                A.aseta(f, True, python)
+                self.assertTrue(A.kaytossa(f))
+
+    def test_lennon_vaihto(self):
+        """Valvottu silmukka päättyy, kun kone ei ole enää Suomessa, muuten se jatkuu."""
+        for paikka, loppuu in (((60.2, 24.9, 300.0, 20.0), False), ((0.0, 0.0, 0.0, 0.0), True), ((40.6, -73.8, 300.0, 3.0), True)):
+            kello = [0.0]
+            sim = type("S", (), {"seuraa": lambda s, o: None, "tilaa_ruudut": lambda s: None})()
+            n = type("N", (), {"sim": sim, "kayttaja": paikka, "liikenne": type("L", (), {"mitattavat": []})(), "ruutuja": 1, "loki": lambda s, x: None,
+                               "lue": lambda s: True, "ruutu": lambda s, t: None, "paivita_junat": lambda s: None, "siivoa": lambda s: None,
+                               "anturit": type("A", (), {"askel": lambda s, *x: None})()})()
+            ajo = lambda: junat.aja(n, 30, lambda: kello[0], lambda s: kello.__setitem__(0, kello[0] + .5), 1e9, valvo=True)
+            self.assertRaises(junat.LentoLoppui, ajo) if loppuu else self.assertEqual(ajo(), 1)
 
     def test_valokaari_virroittimessa(self):
         """Kaari syttyy ajolangan korkeudelle virroittimen kohdalle, lepattaa ja sammuu maan alle."""

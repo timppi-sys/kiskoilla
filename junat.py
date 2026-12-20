@@ -3,6 +3,7 @@ r"""Oikeat junat simuun reaaliajassa: koneesi ympärillä kulkevat junat Digitra
 Junamallit asennetaan ensin komennolla mallit\asenna.bat. Ctrl+C lopettaa ja poistaa junat.
 """
 import argparse
+import ctypes
 import gzip
 import json
 import math
@@ -32,6 +33,7 @@ SEISOVIEN_SADE = 8000.0  # m koneesta
 RATOJEN_SADE = 9000.0
 SILTOJEN_SADE = 5000.0
 HYPPY = 800.0        # m: suurempi virhe korjataan hyppäämällä
+SUOMI = (59.3, 70.3, 19.0, 32.0)  # lat, lat, lon, lon: junia haetaan vain, kun kone on täällä
 VALTARATA = KANSIO / "data" / "valtarata.json.gz"
 VALOT = KANSIO / "mallit" / "valot.json"  # lamppujen paikat malleissa
 VALO_ETU, VALO_TAKA = ("Juna valo etu", ""), ("Juna valo taka", "")
@@ -572,6 +574,14 @@ class Nayttamo:
             time.sleep(.01)
 
 
+class LentoLoppui(Keskeytys):
+    """Lento vaihtui tai loppui, joten simu on voinut poistaa junat."""
+
+
+def suomessa(q):
+    return bool(q) and SUOMI[0] < q[0] < SUOMI[1] and SUOMI[2] < q[1] < SUOMI[3]
+
+
 def tilanne(n, hz):
     lk = n.liikenne
     rivit = [f"{time.strftime('%H:%M:%S')}  Suomessa {lk.suomessa} junaa, lähellä {len(lk.tilat)}, simussa {len(n.junat)}. "
@@ -588,17 +598,21 @@ def tilanne(n, hz):
     return "\n".join(rivit)
 
 
-def aja(n, kesto=None, perf=time.perf_counter, nuku=time.sleep, tiivistys=10.0):
-    """Pääsilmukka. Palauttaa ruutujen määrän."""
+def aja(n, kesto=None, perf=time.perf_counter, nuku=time.sleep, tiivistys=10.0, valvo=False):
+    """Pääsilmukka. Palauttaa ruutujen määrän. valvo: LentoLoppui, kun lento vaihtuu tai kone poistuu Suomesta."""
     n.sim.seuraa(0)
     n.sim.tilaa_ruudut()
     alku = viime = perf()
-    paivitys = tuloste = alku
+    paivitys = tuloste = paikalla = alku
     ruutuja = 0
     try:
         while kesto is None or perf() - alku < kesto:
             piirtyi, nyt = n.lue(), perf()
             q = n.kayttaja
+            if suomessa(q):
+                paikalla = nyt
+            if valvo and nyt - min(paikalla, viime) > 10:  # valikko, latausruutu tai ulkomaat
+                raise LentoLoppui("Lento vaihtui")
             if q and (abs(q[0]) > .5 or abs(q[1]) > .5):
                 n.liikenne.kayttaja = q[:2]
                 if piirtyi:
@@ -685,15 +699,77 @@ def main():
     a.add_argument("--valo", choices=("a", "b", "c"), default="c", help="ajovalon valonlähde (c)")
     a.add_argument("--sailiojunat", choices=("on", "ei"), default="on",
                    help="keksityt säiliöjunat radalla Kerava-Sköldvik, jonka liikenne puuttuu avoimesta datasta (on)")
+    a.add_argument("--odota", action="store_true", help="odottaa simun ja Suomeen ladatun lennon, myös lennon vaihtuessa (automaattikäynnistys)")
     arg = a.parse_args()
     if not 1 <= arg.sade <= 40 or not 1 <= arg.junia <= 40 or arg.viive < 0 or not 0 <= arg.seisovia <= 600 or not 0 <= arg.aanet <= 100 \
             or not 0 <= arg.sillat <= 1000:
         a.error("sallitut arvot: --sade 1-40, --junia 1-40, --viive vähintään 0, --seisovia 0-600, --aanet 0-100, --sillat 0-1000")
     sys.setswitchinterval(.001)  # taustasäie ei saa nykiä ruutuja
-    try:
-        sim = Sim()
-    except (ConnectionError, SimVirhe) as e:
-        sys.exit(str(e))
+    if not ainoa():
+        sys.exit("Kiskoilla on jo käynnissä. / Kiskoilla is already running.")
+    if arg.odota:
+        pienenna()
+    while True:
+        try:
+            sim = odota_simua() if arg.odota else Sim()
+        except (ConnectionError, SimVirhe) as e:
+            sys.exit(str(e))
+        try:
+            if arg.odota:
+                odota_lentoa(sim)
+            istunto(sim, arg)
+            return
+        except LentoLoppui:
+            print("Lento loppui tai vaihtui. Odotan seuraavaa lentoa Suomessa.")
+        except KeyboardInterrupt:
+            return
+        except (Keskeytys, SimVirhe) as e:
+            sys.exit(f"Virhe: {e}")
+        finally:
+            sim.sulje()
+
+
+def ainoa():
+    """Kaksi ohjelmaa yhtä aikaa toisi samat junat kahteen kertaan."""
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.CreateMutexW.argtypes, k.CreateMutexW.restype = (ctypes.c_void_p, ctypes.c_int, ctypes.c_wchar_p), ctypes.c_void_p
+    ainoa.lukko = k.CreateMutexW(None, 0, "Kiskoilla-junat")  # vapautuu ohjelman päättyessä
+    return ctypes.get_last_error() != 183
+
+
+def pienenna():
+    """Simun mukana käynnistyvä ikkuna ei saa jäädä simun päälle."""
+    k, u = ctypes.WinDLL("kernel32"), ctypes.WinDLL("user32")
+    k.GetConsoleWindow.restype, u.ShowWindow.argtypes = ctypes.c_void_p, (ctypes.c_void_p, ctypes.c_int)
+    if k.GetConsoleWindow():
+        u.ShowWindow(k.GetConsoleWindow(), 7)  # pienennettynä, ei aktiiviseksi
+
+
+def odota_simua(raja=900):
+    print("Odotan simua. / Waiting for the simulator.")
+    loppu = time.monotonic() + raja
+    while True:
+        try:
+            return Sim()
+        except ConnectionError:
+            if time.monotonic() > loppu:
+                raise
+        time.sleep(5)
+
+
+def odota_lentoa(sim):
+    """Odottaa, että kone on Suomessa ja simu piirtää ruutuja."""
+    print("Odotan lentoa Suomessa. / Waiting for a flight in Finland.")
+    m, vakaa = Mittaaja(sim), 0
+    while vakaa < 3:  # kolme kertaa peräkkäin, jotta latausruudun hetkellinen paikka ei riitä
+        m.kayttaja = None
+        sim.seuraa(0)
+        m.odota(lambda: m.kayttaja, 3)
+        vakaa = vakaa + 1 if suomessa(m.kayttaja) else 0
+        m.odota(lambda: False, 2)
+
+
+def istunto(sim, arg):
     korkeudet = Korkeudet(KANSIO / "data" / "korkeudet.sqlite")
     liikenne = Liikenne(korkeudet, arg.sade * 1000, arg.junia,
                         seisojat=Suunnittelija(korkeudet, SEISOVIEN_SADE, arg.seisovia),
@@ -719,18 +795,15 @@ def main():
                 print(f"Junat kulkevat ilman ääniä: {e}")
         liikenne.aloita()
         print("Haen junia. Ensimmäiset ilmestyvät, kun rata niiden kohdalla on mitattu. Ctrl+C lopettaa.")
-        aja(n)
+        aja(n, valvo=arg.odota)
     except KeyboardInterrupt:
         print("\nLopetetaan, junat poistetaan")
-    except (Keskeytys, SimVirhe) as e:
-        sys.exit(f"Virhe: {e}")
     finally:
         if aanet:
             aanet.lopeta()
         liikenne.lopeta()
         korkeudet.sulje()
         time.sleep(.3)
-        sim.sulje()
 
 
 if __name__ == "__main__":

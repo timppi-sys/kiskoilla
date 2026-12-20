@@ -30,7 +30,8 @@ class SimVirhe(RuntimeError):
 
 
 def etsi_dll():
-    dll = asetukset.sdk() / "SimConnect SDK" / "lib" / "SimConnect.dll"
+    mukana = Path(__file__).parent / "SimConnect.dll"  # valmiissa paketissa ohjelman vieressä
+    dll = mukana if mukana.exists() else asetukset.sdk() / "SimConnect SDK" / "lib" / "SimConnect.dll"
     if not dll.exists():
         raise SimVirhe(f"SimConnect.dll puuttuu: {dll}. Asenna MSFS 2024 SDK tai aseta MSFS2024_SDK.")
     return str(dll)
