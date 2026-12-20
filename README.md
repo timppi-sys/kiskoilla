@@ -1,0 +1,113 @@
+# Kiskoilla
+
+**Suomen junat reaaliajassa Microsoft Flight Simulator 2024:ään.** Lennä radan varrella ja katso, kuinka oikeat junat
+kulkevat allasi juuri silloin, kun ne kulkevat oikeastikin.
+
+*Real Finnish trains at their live positions in Microsoft Flight Simulator 2024. [English summary below](#english).*
+
+![Pendolino pöllyttää lunta](kuvat/pendolino.jpg)
+
+| | |
+|---|---|
+| ![Tavarajuna talvisessa metsässä](kuvat/tavarajuna.jpg) | ![Kouvolan ratapiha](kuvat/ratapiha.jpg) |
+| ![Säiliöjuna Keravalla EFHK 22L:n lähestymislinjan alla](kuvat/kerava.jpg) | ![Valokaari virroittimessa yöllä](kuvat/valokaari.jpg) |
+
+## Mitä se tekee
+
+- Junat kulkevat Fintrafficin avoimen datan mukaan koko Suomessa, noin 18 sekuntia todellisuutta jäljessä.
+- Omat mallit: Sm2, Sm3 (Pendolino), Sm4, Sm5, Sm7, Dm12, Sr1, Sr2, Sr3, Dr19, Dv12, matkustajavaunut ja tavaravaunuja.
+- Kiskot, sillat, sähköpylväät ja ajolangat koko maassa sekä ratapihat raiteineen.
+- Lumipölly, ajovalot, ikkunavalot pimeällä, valokaari virroittimessa ja junien äänet.
+
+## Mitä se ei tee
+
+- **Tavarajunien vaunut on arvottu**, koska niistä ei ole avointa tietoa. Sijainti ja aikataulu ovat oikeat.
+- **Säiliöjunat välillä Kerava–Sköldvik ovat osin keksittyjä.** Ne saa pois valinnalla `--sailiojunat ei`.
+- Ratapihoilla seisova kalusto on arvottu.
+- Tasoristeyksissä ei vielä ole puomeja tai valoja.
+- Rata voi paikoin jäädä maan sisään tai leijua, koska simun maasto poikkeaa todellisesta.
+
+## Asennus
+
+Tarvitset Windowsin, MSFS 2024:n, [Python 3.12:n](https://www.python.org/downloads/) tai uudemman ja MSFS 2024 SDK:n
+(simussa: *Options → General → Developers → Developer Mode*, sitten valikosta *Help → SDK Installer*). Pythonin lisäpaketteja ei tarvita.
+
+1. Lataa uusin **Kiskoilla-paketit.zip** sivulta [Releases](../../releases) ja pura sen kansiot simun `Community`-kansioon.
+2. Lataa tämä repo (*Code → Download ZIP*) ja pura se haluamaasi kansioon.
+3. Käynnistä simu ja lataa lento Suomeen.
+4. Aja `junat.bat`. Ctrl+C lopettaa ja poistaa junat.
+
+Ensimmäisellä kerralla uudella alueella junien ilmestyminen kestää hetken, koska raiteet haetaan verkosta.
+
+### Jos jokin ei löydy
+
+`python asetukset.py` näyttää, mistä ohjelma etsii Community-kansiota, SDK:ta ja Blenderiä. Polut voi asettaa itse
+ympäristömuuttujilla `KISKOILLA_COMMUNITY`, `MSFS2024_SDK` ja `BLENDER`.
+
+### Tavallisimmat valinnat
+
+| Valinta | Merkitys | Oletus |
+|---|---|---|
+| `--junia 20` | junia kerralla enintään | 10 |
+| `--sade 15` | näkyvyys kilometreinä | 12 |
+| `--aanet 0`–`100` | äänten voimakkuus | 60 |
+| `--seisovia 0` | seisovien vaunujen enimmäismäärä | 200 |
+| `--lumi on` / `ei` | lumipölly aina / ei koskaan | auto |
+| `--sailiojunat ei` | keksityt säiliöjunat pois | mukana |
+
+Kaikki valinnat: `python junat.py --help`. Tarkemmat ohjeet, myös ratojen mittaamiseen: [OHJE.md](OHJE.md).
+
+### Poistaminen
+
+Poista `Community`-kansiosta kansiot, joiden nimi alkaa `harraste-suomi-`.
+
+## Mallien rakentaminen itse
+
+Tavalliseen käyttöön tätä ei tarvita. Mallit ja radat tehdään skripteillä, ja lisäksi tarvitaan [Blender](https://www.blender.org/).
+Simun pitää olla kiinni asennuksen ajan. Junamallit:
+
+```
+blender -b --factory-startup --python mallit/rakenna_mallit.py
+python asenna_kaikki.py
+```
+
+Koko maan radat lasketaan ja asennetaan komennolla `python valtarata.py`. Se hakee verkosta satoja megatavuja korkeusdataa.
+Ratapihat vaativat mittauksen simussa, katso [OHJE.md](OHJE.md).
+
+## Testit
+
+```
+python testit.py
+python testit_junat.py
+```
+
+Testit toimivat ilman simua ja verkkoa.
+
+## Lähteet ja lisenssit
+
+Koodi ja mallit: [MIT](LICENSE).
+
+`data`-kansion ja valmiiden pakettien sijainti- ja korkeustiedot on johdettu näistä aineistoista, ja niitä on muokattu:
+
+- Junien sijainnit, kokoonpanot ja rataverkko: Fintraffic / [digitraffic.fi](https://www.digitraffic.fi/), CC BY 4.0
+- Korkeudet: Maanmittauslaitos, Korkeusmalli 10 m (2019), CC BY 4.0
+- Lumensyvyys: Ilmatieteen laitoksen avoin data, CC BY 4.0
+- Mittaamattomat koealueet: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Mapzen), sisältää EU-DEM-aineistoa, joka on tuotettu Copernicus-tiedoista
+
+Kiskoilla on epävirallinen harrasteprojekti. Microsoft, Asobo, VR ja Fintraffic eivät ole tehneet eivätkä hyväksyneet sitä.
+Junien ulkoasu on arvioitu valokuvista, eikä malleissa ole yhtiöiden logoja. Tuotenimet kuuluvat omistajilleen.
+
+Ohjelma on tarkoitettu vain simulaattoriin. Älä käytä sen tietoja oikeaan liikkumiseen tai lentämiseen.
+
+## English
+
+Kiskoilla shows real Finnish trains at their live positions in Microsoft Flight Simulator 2024, using Fintraffic open data.
+It adds its own train models, plus rails, bridges, catenary and rail yards for the whole country.
+
+1. Install Python 3.12 or newer and the MSFS 2024 SDK.
+2. Download **Kiskoilla-paketit.zip** from [Releases](../../releases) and extract its folders into your `Community` folder.
+3. Download this repository, start a flight in Finland and run `junat.bat`. Press Ctrl+C to stop.
+
+Trains run about 18 seconds behind reality. Freight consists are randomised because no open data exists for them, and some tank
+trains between Kerava and Sköldvik are invented (`--sailiojunat ei` turns them off). The program, code and documentation are in Finnish.
+This is an unofficial hobby project, not made or endorsed by Microsoft, Asobo, VR or Fintraffic. For simulation use only.

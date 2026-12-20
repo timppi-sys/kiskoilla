@@ -1,0 +1,24 @@
+__pycache__/
+*.pyc
+
+# ajon aikana syntyvä data; repossa ovat vain alla luetellut pohjatiedostot
+data/*
+!data/korkeudet_pohja.sqlite
+!data/radat.json
+!data/valtarata.json.gz
+!data/skoldvik.json
+!data/geoidi.json
+!data/suomen_ruudut.json
+!data/ratapihat/
+tulokset/
+
+# mallien lähteet ja käännökset syntyvät skripteillä
+mallit/esikatselu/
+mallit/maa/
+mallit/pihat/
+mallit/radat/
+mallit/valtarata/
+mallit/Packages/
+mallit/PackagesMetadata/
+mallit/PackageSources/
+mallit/_PackageInt/

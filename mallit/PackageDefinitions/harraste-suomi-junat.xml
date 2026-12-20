@@ -1,0 +1,319 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AssetPackage Version="0.1.0">
+    <ItemSettings>
+        <ContentType>MISC</ContentType>
+        <Title>Suomalaiset junat</Title>
+        <Manufacturer></Manufacturer>
+        <Creator>Harrasteprojekti</Creator>
+    </ItemSettings>
+    <Flags>
+        <VisibleInStore>false</VisibleInStore>
+        <CanBeReferenced>false</CanBeReferenced>
+    </Flags>
+    <AssetGroups>
+        <AssetGroup Name="ContentInfo">
+            <Type>ContentInfo</Type>
+            <Flags>
+                <FSXCompatibility>false</FSXCompatibility>
+            </Flags>
+            <AssetDir>PackageDefinitions\harraste-suomi-junat\ContentInfo\</AssetDir>
+            <OutputDir>ContentInfo\harraste-suomi-junat\</OutputDir>
+        </AssetGroup>
+        <AssetGroup Name="juna_dm12">
+            <Type>SimObject</Type>
+            <Flags>
+                <FSXCompatibility>false</FSXCompatibility>
+            </Flags>
+            <AssetDir>PackageSources\SimObjects\GroundVehicles\juna_dm12\</AssetDir>
+            <OutputDir>SimObjects\GroundVehicles\juna_dm12\</OutputDir>
+        </AssetGroup>
+        <AssetGroup Name="juna_dr19">
+            <Type>SimObject</Type>
+            <Flags>
+                <FSXCompatibility>false</FSXCompatibility>
+            </Flags>
+            <AssetDir>PackageSources\SimObjects\GroundVehicles\juna_dr19\</AssetDir>
+            <OutputDir>SimObjects\GroundVehicles\juna_dr19\</OutputDir>
+        </AssetGroup>
+        <AssetGroup Name="juna_dv12">
+            <Type>SimObject</Type>
+            <Flags>
+                <FSXCompatibility>false</FSXCompatibility>
+            </Flags>
+            <AssetDir>PackageSources\SimObjects\GroundVehicles\juna_dv12\</AssetDir>
+            <OutputDir>SimObjects\GroundVehicles\juna_dv12\</OutputDir>
+        </AssetGroup>
+        <AssetGroup Name="juna_ed">
+            <Type>SimObject</Type>
+            <Flags>
+                <FSXCompatibility>false</FSXCompatibility>
+            </Flags>
+            <AssetDir>PackageSources\SimObjects\GroundVehicles\juna_ed\</AssetDir>
+            <OutputDir>SimObjects\GroundVehicles\juna_ed\</OutputDir>
+        </AssetGroup>
+        <AssetGroup Name="juna_edo">
+            <Type>SimObject</Type>
+            <Flags>
+                <FSXCompatibility>false</FSXCompatibility>
+            </Flags>
+            <AssetDir>PackageSources\SimObjects\GroundVehicles\juna_edo\</AssetDir>
+            <OutputDir>SimObjects\GroundVehicles\juna_edo\</OutputDir>
+        </AssetGroup>
+        <AssetGroup Name="juna_eil">
+            <Type>SimObject</Type>
+            <Flags>
+                <FSXCompatibility>false</FSXCompatibility>
+            </Flags>
+            <AssetDir>PackageSources\SimObjects\GroundVehicles\juna_eil\</AssetDir>
+            <OutputDir>SimObjects\GroundVehicles\juna_eil\</OutputDir>
+        </AssetGroup>
+        <AssetGroup Name="juna_gd">
+            <Type>SimObject</Type>
+            <Flags>
+                <FSXCompatibility>false</FSXCompatibility>
+            </Flags>
+            <AssetDir>PackageSources\SimObjects\GroundVehicles\juna_gd\</AssetDir>
+            <OutputDir>SimObjects\GroundVehicles\juna_gd\</OutputDir>
+        </AssetGroup>
+        <AssetGroup Name="juna_hake">
+            <Type>SimObject</Type>
+            <Flags>
+                <FSXCompatibility>false</FSXCompatibility>
+            </Flags>
+            <AssetDir>PackageSources\SimObjects\GroundVehicles\juna_hake\</AssetDir>
+            <OutputDir>SimObjects\GroundVehicles\juna_hake\</OutputDir>
+        </AssetGroup>
+        <AssetGroup Name="juna_kate">
+            <Type>SimObject</Type>
+            <Flags>
+                <FSXCompatibility>false</FSXCompatibility>
+            </Flags>
+            <AssetDir>PackageSources\SimObjects\GroundVehicles\juna_kate\</AssetDir>
+            <OutputDir>SimObjects\GroundVehicles\juna_kate\</OutputDir>
+        </AssetGroup>
+        <AssetGroup Name="juna_kontti_a">
+            <Type>SimObject</Type>
+            <Flags>
+                <FSXCompatibility>false</FSXCompatibility>
+            </Flags>
+            <AssetDir>PackageSources\SimObjects\GroundVehicles\juna_kontti_a\</AssetDir>
+            <OutputDir>SimObjects\GroundVehicles\juna_kontti_a\</OutputDir>
+        </AssetGroup>
+        <AssetGroup Name="juna_kontti_b">
+            <Type>SimObject</Type>
+            <Flags>
+                <FSXCompatibility>false</FSXCompatibility>
+            </Flags>
+            <AssetDir>PackageSources\SimObjects\GroundVehicles\juna_kontti_b\</AssetDir>
+            <OutputDir>SimObjects\GroundVehicles\juna_kontti_b\</OutputDir>
+        </AssetGroup>
+        <AssetGroup Name="juna_lumi_pera">
+            <Type>SimObject</Type>
+            <Flags>
+                <FSXCompatibility>false</FSXCompatibility>
+            </Flags>
+            <AssetDir>PackageSources\SimObjects\GroundVehicles\juna_lumi_pera\</AssetDir>
+            <OutputDir>SimObjects\GroundVehicles\juna_lumi_pera\</OutputDir>
+        </AssetGroup>
+        <AssetGroup Name="juna_lumi_pera_hamara">
+            <Type>SimObject</Type>
+            <Flags>
+                <FSXCompatibility>false</FSXCompatibility>
+            </Flags>
+            <AssetDir>PackageSources\SimObjects\GroundVehicles\juna_lumi_pera_hamara\</AssetDir>
+            <OutputDir>SimObjects\GroundVehicles\juna_lumi_pera_hamara\</OutputDir>
+        </AssetGroup>
+        <AssetGroup Name="juna_lumi_pera_yo">
+            <Type>SimObject</Type>
+            <Flags>
+                <FSXCompatibility>false</FSXCompatibility>
+            </Flags>
+            <AssetDir>PackageSources\SimObjects\GroundVehicles\juna_lumi_pera_yo\</AssetDir>
+            <OutputDir>SimObjects\GroundVehicles\juna_lumi_pera_yo\</OutputDir>
+        </AssetGroup>
+        <AssetGroup Name="juna_lumi_sivu">
+            <Type>SimObject</Type>
+            <Flags>
+                <FSXCompatibility>false</FSXCompatibility>
+            </Flags>
+            <AssetDir>PackageSources\SimObjects\GroundVehicles\juna_lumi_sivu\</AssetDir>
+            <OutputDir>SimObjects\GroundVehicles\juna_lumi_sivu\</OutputDir>
+        </AssetGroup>
+        <AssetGroup Name="juna_lumi_sivu_hamara">
+            <Type>SimObject</Type>
+            <Flags>
+                <FSXCompatibility>false</FSXCompatibility>
+            </Flags>
+            <AssetDir>PackageSources\SimObjects\GroundVehicles\juna_lumi_sivu_hamara\</AssetDir>
+            <OutputDir>SimObjects\GroundVehicles\juna_lumi_sivu_hamara\</OutputDir>
+        </AssetGroup>
+        <AssetGroup Name="juna_lumi_sivu_yo">
+            <Type>SimObject</Type>
+            <Flags>
+                <FSXCompatibility>false</FSXCompatibility>
+            </Flags>
+            <AssetDir>PackageSources\SimObjects\GroundVehicles\juna_lumi_sivu_yo\</AssetDir>
+            <OutputDir>SimObjects\GroundVehicles\juna_lumi_sivu_yo\</OutputDir>
+        </AssetGroup>
+        <AssetGroup Name="juna_puu">
+            <Type>SimObject</Type>
+            <Flags>
+                <FSXCompatibility>false</FSXCompatibility>
+            </Flags>
+            <AssetDir>PackageSources\SimObjects\GroundVehicles\juna_puu\</AssetDir>
+            <OutputDir>SimObjects\GroundVehicles\juna_puu\</OutputDir>
+        </AssetGroup>
+        <AssetGroup Name="juna_sailio">
+            <Type>SimObject</Type>
+            <Flags>
+                <FSXCompatibility>false</FSXCompatibility>
+            </Flags>
+            <AssetDir>PackageSources\SimObjects\GroundVehicles\juna_sailio\</AssetDir>
+            <OutputDir>SimObjects\GroundVehicles\juna_sailio\</OutputDir>
+        </AssetGroup>
+        <AssetGroup Name="juna_sm2">
+            <Type>SimObject</Type>
+            <Flags>
+                <FSXCompatibility>false</FSXCompatibility>
+            </Flags>
+            <AssetDir>PackageSources\SimObjects\GroundVehicles\juna_sm2\</AssetDir>
+            <OutputDir>SimObjects\GroundVehicles\juna_sm2\</OutputDir>
+        </AssetGroup>
+        <AssetGroup Name="juna_sm3_paa">
+            <Type>SimObject</Type>
+            <Flags>
+                <FSXCompatibility>false</FSXCompatibility>
+            </Flags>
+            <AssetDir>PackageSources\SimObjects\GroundVehicles\juna_sm3_paa\</AssetDir>
+            <OutputDir>SimObjects\GroundVehicles\juna_sm3_paa\</OutputDir>
+        </AssetGroup>
+        <AssetGroup Name="juna_sm3_vali">
+            <Type>SimObject</Type>
+            <Flags>
+                <FSXCompatibility>false</FSXCompatibility>
+            </Flags>
+            <AssetDir>PackageSources\SimObjects\GroundVehicles\juna_sm3_vali\</AssetDir>
+            <OutputDir>SimObjects\GroundVehicles\juna_sm3_vali\</OutputDir>
+        </AssetGroup>
+        <AssetGroup Name="juna_sm4">
+            <Type>SimObject</Type>
+            <Flags>
+                <FSXCompatibility>false</FSXCompatibility>
+            </Flags>
+            <AssetDir>PackageSources\SimObjects\GroundVehicles\juna_sm4\</AssetDir>
+            <OutputDir>SimObjects\GroundVehicles\juna_sm4\</OutputDir>
+        </AssetGroup>
+        <AssetGroup Name="juna_sm5_paa">
+            <Type>SimObject</Type>
+            <Flags>
+                <FSXCompatibility>false</FSXCompatibility>
+            </Flags>
+            <AssetDir>PackageSources\SimObjects\GroundVehicles\juna_sm5_paa\</AssetDir>
+            <OutputDir>SimObjects\GroundVehicles\juna_sm5_paa\</OutputDir>
+        </AssetGroup>
+        <AssetGroup Name="juna_sm5_vali">
+            <Type>SimObject</Type>
+            <Flags>
+                <FSXCompatibility>false</FSXCompatibility>
+            </Flags>
+            <AssetDir>PackageSources\SimObjects\GroundVehicles\juna_sm5_vali\</AssetDir>
+            <OutputDir>SimObjects\GroundVehicles\juna_sm5_vali\</OutputDir>
+        </AssetGroup>
+        <AssetGroup Name="juna_sm7_paa">
+            <Type>SimObject</Type>
+            <Flags>
+                <FSXCompatibility>false</FSXCompatibility>
+            </Flags>
+            <AssetDir>PackageSources\SimObjects\GroundVehicles\juna_sm7_paa\</AssetDir>
+            <OutputDir>SimObjects\GroundVehicles\juna_sm7_paa\</OutputDir>
+        </AssetGroup>
+        <AssetGroup Name="juna_sm7_vali">
+            <Type>SimObject</Type>
+            <Flags>
+                <FSXCompatibility>false</FSXCompatibility>
+            </Flags>
+            <AssetDir>PackageSources\SimObjects\GroundVehicles\juna_sm7_vali\</AssetDir>
+            <OutputDir>SimObjects\GroundVehicles\juna_sm7_vali\</OutputDir>
+        </AssetGroup>
+        <AssetGroup Name="juna_sr1">
+            <Type>SimObject</Type>
+            <Flags>
+                <FSXCompatibility>false</FSXCompatibility>
+            </Flags>
+            <AssetDir>PackageSources\SimObjects\GroundVehicles\juna_sr1\</AssetDir>
+            <OutputDir>SimObjects\GroundVehicles\juna_sr1\</OutputDir>
+        </AssetGroup>
+        <AssetGroup Name="juna_sr2">
+            <Type>SimObject</Type>
+            <Flags>
+                <FSXCompatibility>false</FSXCompatibility>
+            </Flags>
+            <AssetDir>PackageSources\SimObjects\GroundVehicles\juna_sr2\</AssetDir>
+            <OutputDir>SimObjects\GroundVehicles\juna_sr2\</OutputDir>
+        </AssetGroup>
+        <AssetGroup Name="juna_sr3">
+            <Type>SimObject</Type>
+            <Flags>
+                <FSXCompatibility>false</FSXCompatibility>
+            </Flags>
+            <AssetDir>PackageSources\SimObjects\GroundVehicles\juna_sr3\</AssetDir>
+            <OutputDir>SimObjects\GroundVehicles\juna_sr3\</OutputDir>
+        </AssetGroup>
+        <AssetGroup Name="juna_valo_etu">
+            <Type>SimObject</Type>
+            <Flags>
+                <FSXCompatibility>false</FSXCompatibility>
+            </Flags>
+            <AssetDir>PackageSources\SimObjects\GroundVehicles\juna_valo_etu\</AssetDir>
+            <OutputDir>SimObjects\GroundVehicles\juna_valo_etu\</OutputDir>
+        </AssetGroup>
+        <AssetGroup Name="juna_valo_etu_yo">
+            <Type>SimObject</Type>
+            <Flags>
+                <FSXCompatibility>false</FSXCompatibility>
+            </Flags>
+            <AssetDir>PackageSources\SimObjects\GroundVehicles\juna_valo_etu_yo\</AssetDir>
+            <OutputDir>SimObjects\GroundVehicles\juna_valo_etu_yo\</OutputDir>
+        </AssetGroup>
+        <AssetGroup Name="juna_valo_etu_yo_b">
+            <Type>SimObject</Type>
+            <Flags>
+                <FSXCompatibility>false</FSXCompatibility>
+            </Flags>
+            <AssetDir>PackageSources\SimObjects\GroundVehicles\juna_valo_etu_yo_b\</AssetDir>
+            <OutputDir>SimObjects\GroundVehicles\juna_valo_etu_yo_b\</OutputDir>
+        </AssetGroup>
+        <AssetGroup Name="juna_valo_etu_yo_c">
+            <Type>SimObject</Type>
+            <Flags>
+                <FSXCompatibility>false</FSXCompatibility>
+            </Flags>
+            <AssetDir>PackageSources\SimObjects\GroundVehicles\juna_valo_etu_yo_c\</AssetDir>
+            <OutputDir>SimObjects\GroundVehicles\juna_valo_etu_yo_c\</OutputDir>
+        </AssetGroup>
+        <AssetGroup Name="juna_valo_taka">
+            <Type>SimObject</Type>
+            <Flags>
+                <FSXCompatibility>false</FSXCompatibility>
+            </Flags>
+            <AssetDir>PackageSources\SimObjects\GroundVehicles\juna_valo_taka\</AssetDir>
+            <OutputDir>SimObjects\GroundVehicles\juna_valo_taka\</OutputDir>
+        </AssetGroup>
+        <AssetGroup Name="juna_valo_taka_yo">
+            <Type>SimObject</Type>
+            <Flags>
+                <FSXCompatibility>false</FSXCompatibility>
+            </Flags>
+            <AssetDir>PackageSources\SimObjects\GroundVehicles\juna_valo_taka_yo\</AssetDir>
+            <OutputDir>SimObjects\GroundVehicles\juna_valo_taka_yo\</OutputDir>
+        </AssetGroup>
+        <AssetGroup Name="juna_valokaari">
+            <Type>SimObject</Type>
+            <Flags>
+                <FSXCompatibility>false</FSXCompatibility>
+            </Flags>
+            <AssetDir>PackageSources\SimObjects\GroundVehicles\juna_valokaari\</AssetDir>
+            <OutputDir>SimObjects\GroundVehicles\juna_valokaari\</OutputDir>
+        </AssetGroup>
+    </AssetGroups>
+</AssetPackage>
