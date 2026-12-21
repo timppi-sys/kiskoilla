@@ -17,7 +17,10 @@ HANTA = 2500.0    # m: kuljettua reittiä säilytetään näin paljon
 VALI = 20.0       # m: korkeuspisteiden väli
 TASOITUSVARA = 500.0  # m: profiilia lasketaan junan molemmin puolin näin pitkälle
 TUNNELISSA_ALAS = 30.0
-ENNUSTE = 30.0    # s: näin pitkään juna jatkaa, jos sijainteja ei tule
+ENNUSTE = 30.0    # s: näin pitkään juna jatkaa, jos sijainteja ei tule eikä aikataulua tunneta
+ENNUSTE_KATKO = 600.0  # s: aikataulun mukaan juna jatkaa näin pitkään
+JARRUTUS = .5     # m/s2
+ANKKURI = 250.0   # m: raideosuudesta päätelty paikka voi olla näin paljon oikean edellä
 
 POLVET = itertools.count()
 Piste = namedtuple("Piste", "t s v")
@@ -40,6 +43,9 @@ class Seuranta:
         self.t = -1e18
         self.edellinen = None
         self.ohitetut = []  # peräkkäiset sijainnit, joihin mikään reitti ei sopinut
+        self.ankkuri = False  # viimeisin paikka on raideosuudesta eikä GPS:stä
+        self.epailyt = 0      # peräkkäiset sijainnit, joihin juna ei olisi ehtinyt
+        self.ohje = None      # sijaintikatkon aikana: aikataulun tulevat kohdat (katkot.Rivi)
         self.valittu = None  # (raide, suunta): tasatilanteessa pidetään aiempi valinta
 
     def vaihda_verkko(self, verkko):
@@ -50,6 +56,7 @@ class Seuranta:
     def nollaa(self):
         self.arvaukset, self.ohi, self.edellinen, self.ohitetut = [], 0, None, []
         self.t = -1e18
+        self.ankkuri, self.epailyt = False, 0
         self.polvi = next(POLVET)  # uusi S:n nollakohta
 
     def lisaa(self, t, q, v, historia=False):
@@ -60,6 +67,11 @@ class Seuranta:
             odotus = v * (t - self.t)
             if odotus > 12 and etaisyys(q, self.edellinen[1]) < .2 * odotus:
                 return False  # palvelin toistaa vanhaa paikkaa uudella kellonajalla
+        if self.edellinen and not historia and not self.ankkuri and t - self.t < 60:
+            if etaisyys(q, self.edellinen[1]) > 1.5 * max(v, self.edellinen[2]) * (t - self.t) + 400 and self.epailyt < 2:
+                self.epailyt += 1
+                return False  # näin kauas ei ehdi: uskotaan vasta, kun seuraavat sijainnit vahvistavat
+        self.epailyt = 0
         osumat = self.verkko.lahella(q, OSUMA)[:5]
         if not osumat:
             return self._ohi(t, q, v)
@@ -77,7 +89,10 @@ class Seuranta:
                 hinta, tulos = d * d / 2, None
                 oa, os_, od = arv.paikka
                 taakse = (os_ - s) * od if a == oa else -1
-                if 0 <= taakse <= 40:  # paikannuksen heitto, juna ei peruuta
+                if self.ankkuri and self._takana(arv, a, s):  # osuuden alku oli hieman junan edellä: odotetaan
+                    tulos, hinta = (0.0, [], od), hinta + .5
+                    paikka = arv.paikka
+                elif 0 <= taakse <= 40:  # paikannuksen heitto, juna ei peruuta
                     tulos, hinta = (0.0, [], od), hinta + (taakse / 12) ** 2
                     paikka = arv.paikka
                 else:
@@ -100,7 +115,63 @@ class Seuranta:
                 uusi.alku += abs(uusi.palat[0][2] - uusi.palat[0][1])
                 uusi.palat.pop(0)
             self.arvaukset.append(uusi)
+        if self.ankkuri and self.arvaukset[0].pisteet[-1].s > self.arvaukset[0].pisteet[-2].s:
+            self.ankkuri = False
         self.t, self.edellinen, self.ohi, self.ohitetut = t, (t, q, v), 0, []
+        self.ohje = None
+        return True
+
+    @staticmethod
+    def _takana(arv, avain, s):
+        """Onko kohta juuri kuljetulla reitillä vähän junan takana?"""
+        matka = 0.0
+        for a, s0, s1 in reversed(arv.palat):
+            if a == avain and min(s0, s1) <= s <= max(s0, s1):
+                return matka + abs(s1 - s) <= ANKKURI
+            matka += abs(s1 - s0)
+            if matka > ANKKURI:
+                break
+        return False
+
+    def lisaa_osuus(self, t, viivat):
+        """Juna tuli hetkellä t raideosuudelle, jonka geometria on viivat. Palauttaa True, jos paikka kelpasi."""
+        if not self.arvaukset or t <= self.t:
+            return False
+        dt, valit = t - self.t, {}
+        for v in viivat:
+            for q in v:
+                for _, a, s in self.verkko.lahella(q, 3):
+                    x = valit.setdefault(a, [s, s])
+                    x[0], x[1] = min(x[0], s), max(x[1], s)
+        raja = min(20000.0, 55 * dt + 300)
+        uudet = []
+        for arv in self.arvaukset:
+            oa, os_, _ = arv.paikka
+            if oa in valit and valit[oa][0] - 5 <= os_ <= valit[oa][1] + 5:
+                continue  # juna on osuudella jo
+            nyt = self.verkko.linjat[oa].kohta(os_)
+            paras = None
+            for a, paat in valit.items():
+                for s in paat:
+                    if etaisyys(nyt, self.verkko.linjat[a].kohta(s)) < raja:
+                        tulos = self.verkko.reitti(arv.paikka, a, s, raja)
+                        if tulos and (paras is None or tulos[0] < paras[0]):
+                            paras = *tulos, a, s
+            if paras:
+                m, palat, suunta, a, s = paras
+                S = arv.s + m
+                uusi = Arvaus(.9 * arv.hinta + (m / 5000) ** 2, arv.alku, S, yhdista(arv.palat + palat),
+                              [*arv.pisteet[-40:], Piste(t, S, m / dt)], (a, s, suunta))
+                while uusi.palat and uusi.s - uusi.alku - abs(uusi.palat[0][2] - uusi.palat[0][1]) > HANTA:
+                    uusi.alku += abs(uusi.palat[0][2] - uusi.palat[0][1])
+                    uusi.palat.pop(0)
+                uudet.append(uusi)
+        if not uudet:
+            return False
+        self.arvaukset = sorted(uudet, key=lambda u: u.hinta)[:ARVAUKSIA]
+        a, s, _ = self.arvaukset[0].paikka
+        self.t, self.edellinen = t, (t, self.verkko.linjat[a].kohta(s), self.arvaukset[0].pisteet[-1].v)
+        self.ankkuri, self.ohi, self.ohitetut, self.epailyt = True, 0, [], 0
         return True
 
     def _ohi(self, t, q, v):
@@ -136,9 +207,50 @@ class Seuranta:
             ehdokkaat.append((arv.hinta + (0 if mahtuu else 2) + (0 if edessa > 590 else 1) - (2.5 if sama else 0), nro, arv, hanta))
         _, _, arv, hanta = min(ehdokkaat)
         self.valittu = arv.paikka[0], arv.paikka[2]
-        eteen = self.verkko.jatka(*arv.paikka, arv.pisteet[-1].v * (ENNUSTE + 60) + TASOITUSVARA)
+        v = arv.pisteet[-1].v
+        matka = max(v, 45.0) * ENNUSTE_KATKO if self.ohje else v * (ENNUSTE + 60)
+        eteen = self.verkko.jatka(*arv.paikka, matka + TASOITUSVARA)
         alku = arv.alku - sum(abs(p[2] - p[1]) for p in hanta)
-        return Reitti(self.verkko, alku, yhdista(hanta + arv.palat + eteen), arv.pisteet, self.polvi)
+        r = Reitti(self.verkko, alku, yhdista(hanta + arv.palat + eteen), arv.pisteet, self.polvi)
+        if self.ohje and len(r.S) > 1:
+            r.ennuste = ennusta(r, self.ohje, pituus, self.ankkuri)
+        return r
+
+
+def ennusta(r, rivit, pituus, ankkuri):
+    """Katkon aikainen liike aikataulusta: (nopeus, kesto s, pysähdyspaikan S tai None)."""
+    p = r.pisteet[-1]
+    if p.v < 1.5 and not ankkuri:
+        return p.v, ENNUSTE, None  # seisoo: lähtö selviää raideosuuksista
+    nopeus = raja = None
+    S, hidas = p.s, max(0.0, p.s - 1500)
+    naytteet = [(x, r.kohta(x)) for x in (hidas + 50 * k for k in range(int((r.loppu - hidas) / 50) + 1))]
+    for rivi in rivit:
+        d, x = min((etaisyys(q, rivi.paikka), x) for x, q in naytteet)
+        if d > 800:
+            continue
+        if rivi.pysahtyy:
+            x += pituus / 2  # juna pysähtyy keskelle laituria
+        if x < S + 20:
+            continue
+        if nopeus is None and x - p.s > 300 and rivi.t - p.t > 15:
+            nopeus = (x - p.s) / (rivi.t - p.t)
+        if rivi.pysahtyy:
+            raja = x
+            break
+    if nopeus is None and raja is None:  # seuraava asema on reitin lasketun osan takana: linnuntie riittää
+        keula, loppu = r.kohta(p.s), r.kohta(r.loppu)
+        for rivi in rivit:
+            d = etaisyys(keula, rivi.paikka)
+            if d > 3000 and d > etaisyys(loppu, rivi.paikka) and rivi.t - p.t > 15:
+                nopeus = 1.03 * d / (rivi.t - p.t)
+                break
+    if nopeus is None:
+        nopeus = p.v
+    elif not ankkuri:
+        nopeus = min(max(nopeus, .6 * p.v), max(1.4 * p.v, 35.0))
+    huippu = max(45.0, *(1.1 * q.v for q in r.pisteet))
+    return min(max(nopeus, 4.0), huippu), ENNUSTE_KATKO, raja
 
 
 class Reitti:
@@ -146,6 +258,7 @@ class Reitti:
 
     def __init__(self, verkko, alku, palat, pisteet, polvi=0):
         self.alku, self.palat, self.pisteet, self.polvi = alku, palat, pisteet, polvi
+        self.ennuste = None  # (nopeus, kesto, pysähdyspaikka) sijaintikatkon aikana
         self.S, self.lat, self.lon, self.palojen_alut = [], [], [], []
         s = alku
         for a, s0, s1 in palat:
@@ -194,12 +307,20 @@ class Reitti:
         if t <= p[0].t:
             return p[0].s, 0.0
         if t >= p[-1].t:
-            dt, v = t - p[-1].t, p[-1].v
-            if dt <= ENNUSTE:
+            dt, v, kesto, raja = t - p[-1].t, p[-1].v, ENNUSTE, None
+            if self.ennuste:
+                v, kesto, raja = self.ennuste
+            jarrutus = 20.0  # s
+            if raja is not None and v > 0:  # jarrutus päättyy pysähdyspaikkaan
+                matka = max(raja - p[-1].s, 0.0)
+                jarrutus = min(v / JARRUTUS, 2 * matka / v)
+                kesto = min(kesto, (matka - v * jarrutus / 2) / v)
+            if dt <= kesto:
                 S, vv = p[-1].s + v * dt, v
-            else:  # hidastetaan pysähdyksiin 20 sekunnissa
-                x = min(dt - ENNUSTE, 20.0)
-                S, vv = p[-1].s + v * (ENNUSTE + x - x * x / 40), v * (1 - x / 20)
+            else:
+                x = min(dt - kesto, jarrutus)
+                S = p[-1].s + v * (kesto + (x - x * x / (2 * jarrutus) if jarrutus > 0 else 0))
+                vv = v * (1 - x / jarrutus) if jarrutus > 0 else 0.0
             return (S, vv) if S < self.loppu else (self.loppu, 0.0)
         i = bisect.bisect_right(p, t, key=lambda q: q.t) - 1
         a, b = p[i], p[i + 1]

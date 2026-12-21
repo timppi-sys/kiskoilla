@@ -13,14 +13,17 @@ from datetime import datetime
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 
+from aikataulut import Aikataulut
+from katkot import Katkot
 from rata import etaisyys
 from seuranta import TASOITUSVARA, Seuranta, korkeuspisteet, laske_profiili
-from verkko import lataa_verkko, pyyda, ruudut
+from verkko import hae_tunnukset, lataa_verkko, pyyda, ruudut
 
 API = "https://rata.digitraffic.fi/api/v1"
 NAYTTOVARA = 12.0     # s: näkyvä juna voi olla vielä tämän verran näyttöviivettäkin jäljessä
 HAKUVALI = 5.0        # s: palvelin päivittää vastauksen 5 s välein
 VANHA = 300.0         # s: tätä vanhempaa sijaintia ei näytetä
+VANHA_KATKO = 600.0   # s: matkalla olevan junan viimeisin sijainti tai kulkutieto; harvaan ajetulla radalla väli on pitkä
 MITTAUSSADE = 15000.0  # m koneesta: kauempaa ei mitata
 MITATTAVA = .5        # näin suuri osa junan kohdasta pitää olla mitattu ennen näyttämistä
 
@@ -113,6 +116,19 @@ def juna_ilman_tietoa(laji, siemen, sahko=None):
     if laji == "Locomotive":
         return [r.choice((DR19, DV12) if sahko is False else (VETURI, SR1, SR2, DR19, DV12))]
     return [r.choice((DR19, DV12))]  # vaihtotyöt ja ratatyöt
+
+
+def kaannettyna(juna):
+    """Sama juna lähdössä toiseen suuntaan: perästä tulee keula."""
+    return [v._replace(perä_edellä=not v.perä_edellä) for v in reversed(juna)]
+
+
+def siirtojuna(tyyppi, siemen):
+    """Siirtoajo, jonka matkustajajunaa ei löydy: SAA on kaukojunan ja W lähijunan tyhjä kalusto."""
+    r = random.Random(siemen)
+    if tyyppi == "SAA":
+        return r.choice((list(YKSIKOT["Sm3"]), kaannettyna([SR2] + [KERROSVAUNU] * 4 + [perin(OHJAUSVAUNU)])))
+    return list(YKSIKOT[r.choice(("Sm5", "Sm5", "Sm4"))]) if tyyppi == "W" else None
 
 
 def osuus_nyt(kokoonpano, nyt):
@@ -231,6 +247,7 @@ class Seurattu:
         self.seuranta = Seuranta(verkko)
         self.juna, self.nimi = None, "?"
         self.viimeinen = None
+        self.kulku_t = self.aikataulu_t = -1e18  # milloin katkon aikana on viimeksi haettu kulkutiedot ja aikataulu
         self.laskettu = None  # milloin ja mistä profiili on laskettu
 
 
@@ -239,6 +256,10 @@ class Liikenne:
         self.seisojat, self.sillat, self.keksityt = seisojat, sillat, keksityt
         self.korkeudet, self.sade, self.enintaan, self.loki = korkeudet, sade, enintaan, loki
         self.hae, self.kello = hae, kello
+        self.aikataulut = Aikataulut(hae)
+        self.katkot = Katkot(hae, self.aikataulut)
+        if seisojat:
+            seisojat.aikataulut = self.aikataulut
         self.kayttaja = None        # (lat, lon), pääsäie päivittää
         self.viive = 0.0            # s: junat näytetään näin paljon myöhässä, joten niiden korkeuksia tarvitaan takaakin
         self.tilat = {}             # avain -> Tila
@@ -318,13 +339,28 @@ class Liikenne:
                     continue
                 self._seuratut[avain] = s
             s.seuranta.lisaa(t, p, v)
-            s.viimeinen = (t, p, d)
+            if t >= s.viimeinen[0]:
+                s.viimeinen = (t, p, d)
+        self._katkot(nyt)
         for avain in list(self._seuratut):
             s = self._seuratut[avain]
-            if avain not in nahdyt and (nyt - s.viimeinen[0] > VANHA or etaisyys(q, s.viimeinen[1]) > self.sade + 5000
+            if avain not in nahdyt and (nyt - s.viimeinen[0] > (VANHA_KATKO if s.seuranta.ohje else VANHA) or etaisyys(q, s.viimeinen[1]) > self.sade + 5000
                                         or len(lahella) >= 2 * self.enintaan + 10):
                 del self._seuratut[avain]
         self.laske()
+
+    def _katkot(self, nyt):
+        """Junat, joiden GPS ei kuulu, kulkevat radan omien laitteiden tiedoilla."""
+        for avain, s in self._seuratut.items():
+            if self.keksityt and self.keksityt.oma(avain[1]):
+                continue
+            try:
+                ennen = s.seuranta.t
+                self.katkot.paikkaa(s, avain, nyt)
+                if s.seuranta.t > ennen:
+                    s.viimeinen = (s.seuranta.t, s.seuranta.edellinen[1], s.viimeinen[2])
+            except (OSError, ValueError, KeyError, IndexError, TypeError):
+                pass  # tietoa ei saatu: juna jatkaa ennusteella
 
     def _paivita_verkko(self, q):
         tarvitaan = set(ruudut(*q, self.sade + 5000))
@@ -332,6 +368,8 @@ class Liikenne:
             return
         self.loki("  Haen alueen raiteet...")
         verkko = lataa_verkko(sorted(set(ruudut(*q, self.sade + 12000))))
+        if self.seisojat:
+            self.seisojat.tunnukset = {k: v for r in ruudut(*q, self.seisojat.sade + 3000) for k, v in hae_tunnukset(r).items()}
         self._ruudut = set(ruudut(*q, self.sade + 12000))
         self._verkko = verkko
         for s in self._seuratut.values():
@@ -355,9 +393,23 @@ class Liikenne:
                 s.seuranta.lisaa(*p, historia=True)
         except (OSError, ValueError):
             pass  # ilman historiaa suunta selviää, kun juna liikkuu
-        s.juna = juna_kokoonpanosta(osuus_nyt(k, self.nyt()) if k else None, laji, f"{paiva}/{nro}", self._sahkoinen(s))
+        s.juna = self._siirtoajo(paiva, nro, tyyppi) if not k and tyyppi in ("SAA", "W", "VEV") else None
+        if not s.juna:
+            s.juna = juna_kokoonpanosta(osuus_nyt(k, self.nyt()) if k else None, laji, f"{paiva}/{nro}", self._sahkoinen(s))
         s.viimeinen = (0, (0, 0), 0)
         return s
+
+    def _siirtoajo(self, paiva, nro, tyyppi):
+        """Helsingin ja Ilmalan välillä siirrettävä juna on sama, joka saapui samalle raiteelle tai lähtee siltä."""
+        try:
+            pari = self.aikataulut.pari(paiva, nro, self.nyt())
+            k = self._kokoonpano(pari.paiva, pari.nro) if pari else None
+            osat = (k or {}).get("journeySections")
+            if osat:
+                return kaannettyna(juna_kokoonpanosta(osat[-1 if pari.saapuva else 0]))
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+        return siirtojuna(tyyppi, f"{paiva}/{nro}")
 
     def _sahkoinen(self, s):
         """Onko junan lähireitin jokainen pidempi raide sähköistetty?"""
@@ -410,7 +462,7 @@ class Liikenne:
         if self.seisojat:
             if self._verkko:
                 self.seisojat.paivita(q, self._verkko)
-            self.seisojat.varaa(liikkuvat)
+            self.seisojat.varaa(liikkuvat, self._seuratut)
             jono += [(50 + k * 1e-3, a, i, p) for k, (a, i, p) in enumerate(self.seisojat.laske(q)[:600])]
         if self.sillat:
             if self._verkko:

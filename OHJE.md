@@ -54,6 +54,8 @@ Uusi ajo jatkaa siitä, mihin edellinen jäi. Kaukaiset pisteet mitataan, kun ko
 |---|---|
 | `verkko.py` | raiteet, vaihteet ja reitinhaku |
 | `seuranta.py` | junan sovitus raiteille, liike ja korkeusprofiili |
+| `katkot.py` | Junan paikka GPS-katkon aikana: raideosuuksien varautumiset ja aikataulu |
+| `aikataulut.py` | Siirtoajojen oikea kokoonpano ja tavarajunien lähtö- ja tuloraiteet |
 | `liikenne.py` | Digitraffic-haut, kokoonpanot ja korkeusvarasto taustasäikeessä |
 | `junat.py` | simun objektit, korkeusmittaus ja pääsilmukka |
 | `testit_junat.py` | testit ilman simua ja verkkoa |
@@ -166,6 +168,8 @@ Mallit tehdään skriptillä `mallit/rakenna_mallit.py` (Blender). Mitat ja maal
 malleissa ole VR:n logoa.
 
 ## Lähteet
+
+Rakennusten ääriviivat (`data/rakennukset.json`): © OpenStreetMapin tekijät, lisenssi ODbL.
 
 Ratageometria: Fintraffic / digitraffic.fi, lisenssi CC BY 4.0.
 

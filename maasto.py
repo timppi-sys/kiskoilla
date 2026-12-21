@@ -163,7 +163,76 @@ def kaistaleet(piha):
                 if luiska == LUISKA and b[0] - a[0] > 15:
                     q = [(u + v) / 2 for u, v in zip(a[:4], b[:4])]
                     tarkistus.append([piha.q[0] + q[2] / piha.ky, piha.q[1] + q[1] / piha.kx, q[3] + MAA])
-    return rivit, tarkistus
+    return rajaa_rakennukset(rivit), tarkistus
+
+
+# ------------------------------------------------------------------ rakennukset radan päällä
+RAKENNUKSET = KANSIO / "data" / "rakennukset.json"  # hallit ja asemat, joiden läpi raiteet kulkevat
+RAKENNUSVARA = 1.0   # m: muokattu maa päättyy näin kauas seinästä
+KAISTALE = re.compile(r'(<Rectangle width=")([\d.]+)(" falloff=")([\d.]+)(" latitude=")([\d.]+)(" longitude=")([\d.]+)(" altitude=")(-?[\d.]+)'
+                      r'(" latitude2=")([\d.]+)(" longitude2=")([\d.]+)(" altitude2=")(-?[\d.]+)')
+
+
+def seinaan(p, k):
+    """Etäisyys (m) monikulmion reunaan; negatiivinen sisällä. p ja k ovat (x, y)."""
+    d, sisalla = 1e9, False
+    for (ax, ay), (bx, by) in zip(k, k[1:] + k[:1]):
+        dx, dy = bx - ax, by - ay
+        L = dx * dx + dy * dy
+        u = max(0.0, min(1.0, ((p[0] - ax) * dx + (p[1] - ay) * dy) / L)) if L else 0.0
+        d = min(d, math.hypot(ax + u * dx - p[0], ay + u * dy - p[1]))
+        if (ay > p[1]) != (by > p[1]) and p[0] < dx * (p[1] - ay) / dy + ax:
+            sisalla = not sisalla
+    return -d if sisalla else d
+
+
+def rajaa_rakennukset(rivit, alueet=None):
+    """Poistaa kaistaleet rakennusten kohdalta ja kaventaa luiskat niiden vierellä.
+
+    Fotogrammetriassa rakennus on osa maastoa, joten sen alle ulottuva maanmuokkaus leikkaisi katon auki.
+    """
+    if alueet is None:
+        alueet = [k for _, k in json.loads(RAKENNUKSET.read_text(encoding="utf8"))["alueet"]] if RAKENNUKSET.exists() else []
+    if not alueet:
+        return rivit
+    la0, lo0 = alueet[0][0]
+    ky, kx = 111412.0, 111412.0 * math.cos(math.radians(la0))
+    kuviot = []
+    for k in alueet:
+        p = [((lo - lo0) * kx, (la - la0) * ky) for la, lo in k]
+        kuviot.append((min(x for x, _ in p) - 40, max(x for x, _ in p) + 40, min(y for _, y in p) - 40, max(y for _, y in p) + 40, p))
+    ulos = []
+    for rivi in rivit:
+        m = KAISTALE.search(rivi)
+        if not m:
+            ulos.append(rivi)
+            continue
+        leveys, luiska = float(m[2]), float(m[4])
+        a, b = [((float(m[i + 2]) - lo0) * kx, (float(m[i]) - la0) * ky) for i in (6, 12)]
+        lahella = [p for x0, x1, y0, y1, p in kuviot
+                   if max(a[0], b[0]) > x0 and min(a[0], b[0]) < x1 and max(a[1], b[1]) > y0 and min(a[1], b[1]) < y1]
+        if not lahella:
+            ulos.append(rivi)
+            continue
+        n = max(1, math.ceil(math.dist(a, b) / 4))
+        luokat = []
+        for i in range(n):
+            d = min(seinaan((a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u), p) for p in lahella for u in (i / n, (i + 1) / n))
+            tila = d - leveys / 2 - RAKENNUSVARA
+            luokat.append(None if tila < .5 else max(x for x in (.5, 1.5, 4.0, 8.0, luiska) if x <= min(tila, luiska)))
+        i = 0
+        while i < n:
+            j = i
+            while j < n and luokat[j] == luokat[i]:
+                j += 1
+            if luokat[i] is not None:
+                arvo = lambda k, u: float(m[k]) + (float(m[k + 6]) - float(m[k])) * u
+                p, q = i / n, j / n
+                uusi = (f"{m[1]}{m[2]}{m[3]}{luokat[i]}{m[5]}{arvo(6, p):.8f}{m[7]}{arvo(8, p):.8f}{m[9]}{arvo(10, p):.3f}"
+                        f"{m[11]}{arvo(6, q):.8f}{m[13]}{arvo(8, q):.8f}{m[15]}{arvo(10, q):.3f}")
+                ulos.append(rivi if (i, j) == (0, n) and luokat[i] == luiska else rivi[:m.start()] + uusi + rivi[m.end():])
+            i = j
+    return ulos
 
 
 # ------------------------------------------------------------------ paketti

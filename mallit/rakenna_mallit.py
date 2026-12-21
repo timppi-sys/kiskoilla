@@ -148,6 +148,9 @@ class Kuva:
 KULUMA = {"juna_puu": 1.4, "juna_sailio": 1.4, "juna_hake": 1.5, "juna_kate": 1.3, "juna_kontti_a": 1.5, "juna_kontti_b": 1.5,
           "juna_dv12": .6, "juna_sr1": .6, "juna_dr19": .3, "juna_sr2": .4, "juna_sr3": .3}  # muut matkustajajunat kevyesti
 
+KATTOKULUMA = {"juna_kate": .3, "juna_hake": .45}  # iso yhtenäinen katto: karkea likakuvio näyttäisi ruudukolta
+KATTOVARI = {("juna_hake", "oranssi"): (150, 114, 78)}  # hakkeen väri
+
 
 class Atlas:
     """Kylki ylhäällä, päädyt ja värilaput alhaalla."""
@@ -222,7 +225,7 @@ class Atlas:
             met[s] = .6 if n == "teras" else 0
         for i, (n, v) in enumerate(KATTOVARIT.items()):
             s = (slice(KATTO_Y + i * KATTO_H, KATTO_Y + (i + 1) * KATTO_H), slice(KATTO_X, TW))
-            rgb[s] = self.katto(v, [i, *nimi.encode()], KULUMA.get(nimi, .4))
+            rgb[s] = self.katto(KATTOVARI.get((nimi, n), v), [i, *nimi.encode()], KATTOKULUMA.get(nimi, KULUMA.get(nimi, .4)))
             kar[s] = .85
         os.makedirs(kansio, exist_ok=True)
         orm = np.dstack([np.full_like(kar, 255), kar * 255, met * 255])
@@ -696,13 +699,19 @@ def vie(ob, kansio, tiedosto):
         json.dump(g, t)
 
 
-def rakenna():
-    if os.path.isdir(OBJEKTIT):
+def rakenna(vain=()):
+    """vain: rakentaa uudelleen vain nämä mallit ja jättää muut ennalleen."""
+    if vain:
+        for nimi in vain:
+            shutil.rmtree(os.path.join(OBJEKTIT, nimi), ignore_errors=True)
+    elif os.path.isdir(OBJEKTIT):
         shutil.rmtree(OBJEKTIT)
     import lumi
     import valot
     obt, paadyt = [], {}
     for nimi, (otsikko, maalaa, tee) in MALLIT.items():
+        if vain and nimi not in vain:
+            continue
         juuri = os.path.join(OBJEKTIT, nimi)
         os.makedirs(os.path.join(juuri, "model"))
         atlas = maalaa()
@@ -719,7 +728,9 @@ def rakenna():
                 paadyt[otsikko] = valot.paadyt(nimi, ob)
             else:
                 bpy.data.objects.remove(ob)
-        mallitiedostot(juuri, nimi, otsikko, ((0, 12), (1, 0)))
+        mallitiedostot(juuri, nimi, otsikko, ((0, 72), (1, 0)))
+    if vain:
+        return obt
     valot.rakenna(OBJEKTIT)
     lumi.rakenna(OBJEKTIT)
     kirjoita(os.path.join(JUURI, "valot.json"), json.dumps(paadyt, ensure_ascii=False, indent=1))
@@ -868,7 +879,11 @@ def main():
     sys.path.insert(0, JUURI)
     import kalusto
     MALLIT.update(kalusto.MALLIT)
-    obt = rakenna()
+    vain = [x[7:] for x in sys.argv if x.startswith("--vain=")]
+    obt = rakenna(vain)
+    if vain:
+        print("VALMIS")
+        return
     projekti()
     kuvaa(obt)
     import lumi

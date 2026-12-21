@@ -128,7 +128,7 @@ def main():
         try:
             junat.aja(n, kesto, tiivistys=20)
             for k in list(lk.seisojat.letkat.values())[:8]:
-                print(f"  {k.avain[0][-6:]}: {len(k.vaunut)} vaunua {k.takana:.0f}..{k.edessa:.0f} m, {', '.join(sorted({v.malli[0][5:] for v in k.vaunut}))}")
+                print(f"  {k.raide[0][-6:]}: {len(k.vaunut)} vaunua {k.takana:.0f}..{k.edessa:.0f} m, {', '.join(sorted({v.malli[0][5:] for v in k.vaunut}))}")
             print(f"Valoja {sim.valoja}, lumipilviä {sim.lunta}, ääniä enintään {n.aanet.enintaan}, lähin {n.aanet.lahin}")
             print(f"Siltoja {len(lk.sillat.sillat)}, valmiina {len(lk.sillat.valmiit)}, pituudet "
                   f"{sorted(round(s.b - s.a) for s in lk.sillat.valmiit)}")

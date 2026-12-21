@@ -7,6 +7,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import aikataulut
+import katkot
 import linjaus
 import liikenne
 import aanet
@@ -507,6 +509,100 @@ class ReaaliaikaTestit(unittest.TestCase):
         self.assertEqual(len(k.sijainnit(lahto + 60, oikea(1000))), 1)
         k.paatos = {}
         self.assertEqual(k.sijainnit(lahto + 60, oikea(15000)), [])
+
+
+class KatkoTestit(unittest.TestCase):
+    """Sijaintikatkot, siirtoajot, tavarajunien raiteet ja rakennusten kohdat."""
+
+    def test_osuuden_nimet(self):
+        for a, b in (("ErV0104/V0108", "V104/V108"), ("LLH_711", "Ak711"), ("198_251", "Ak198/251"), ("V015ab", "ErV0015"), ("001", "Er001")):
+            self.assertEqual(katkot.normaali(a), katkot.normaali(b))
+        self.assertNotEqual(katkot.normaali("V101"), katkot.normaali("101"))
+
+    def seuranta(self):
+        v, q = verkko()
+        s = Seuranta(v)
+        for t in range(0, 31, 5):
+            s.lisaa(1000 + t, q(100 + 20 * t), 20.0)
+        return s, q  # hetkellä 1030 paikassa 700, 20 m/s
+
+    def test_katko_jatkuu_asemalle(self):
+        s, q = self.seuranta()
+        S0 = s.reitti(100).pisteet[-1].s
+        self.assertAlmostEqual(s.reitti(100).keula(1300)[0] - S0, 800, delta=2)  # ilman aikataulua pysähtyy
+        s.ohje = [katkot.Rivi(q(3000), 1030 + 115, True)]
+        r = s.reitti(100)
+        S, v = r.keula(1090)
+        self.assertGreater(S - S0, 1100)
+        S, v = r.keula(1400)
+        self.assertAlmostEqual(S - S0, 2350, delta=60)  # keskikohta asemalla
+        self.assertEqual(v, 0)
+        ss = [r.keula(1030 + t)[0] for t in range(300)]
+        self.assertTrue(all(b >= a - 1e-6 for a, b in zip(ss, ss[1:])))
+
+    def test_raideosuus_ankkuroi_ja_gps_palaa(self):
+        s, q = self.seuranta()
+        polvi = s.polvi
+        self.assertTrue(s.lisaa_osuus(1130, [[q(2500), q(3200)]]))
+        self.assertAlmostEqual(s.arvaukset[0].pisteet[-1].s - s.arvaukset[0].pisteet[-2].s, 1800, delta=3)
+        self.assertFalse(s.lisaa_osuus(1140, [[q(2400), q(3200)]]))  # osuudella jo
+        self.assertTrue(s.lisaa(1133, q(2440), 20.0))  # GPS näyttää junan hieman taaempana
+        self.assertTrue(s.lisaa(1143, q(2640), 20.0))
+        self.assertEqual(s.polvi, polvi)
+        self.assertFalse(s.ankkuri)
+
+    def test_mahdoton_hyppy_vahvistetaan(self):
+        s, q = self.seuranta()
+        self.assertFalse(s.lisaa(1035, q(2500), 20.0))
+        self.assertTrue(s.lisaa(1040, q(900), 20.0))
+        for t, x, ok in ((1045, 2500, False), (1050, 2600, False), (1055, 2700, True)):
+            self.assertEqual(s.lisaa(t, q(x), 20.0), ok)
+
+    def test_siirtoajo_ja_seisonnat(self):
+        def rivi(tyyppi, klo, raide, asema=None, toteuma=None):
+            r = {"type": tyyppi, "scheduledTime": f"2026-12-21T{klo}:00Z", "actualTime": toteuma and f"2026-12-21T{toteuma}:00Z", "commercialTrack": raide}
+            return {**r, "station": {"shortCode": asema}} if asema else r
+
+        def juna(nro, laji, *rivit):
+            return {"trainNumber": nro, "cancelled": False, "trainType": {"trainCategory": {"name": laji}}, "timeTableRows": list(rivit)}
+        hki = [juna(1, "Long-distance", rivi("ARRIVAL", "10:00", "7")), juna(2, "Commuter", rivi("ARRIVAL", "10:30", "8")),
+               juna(3, "Long-distance", rivi("DEPARTURE", "11:20", "007")), juna(60001, "Shunting", rivi("DEPARTURE", "10:40", "007")),
+               juna(60002, "Shunting", rivi("ARRIVAL", "11:00", "7"))]
+        tavara = [juna(2001, "Cargo", rivi("DEPARTURE", "15:00", "605", "IMT"), rivi("ARRIVAL", "20:00", "006", "JY")),
+                  juna(2002, "Cargo", rivi("DEPARTURE", "05:00", "1", "KEM", "05:01"), rivi("ARRIVAL", "09:00", "605", "IMT", "09:10"))]
+
+        def hae(osoite, aika=0, lahetys=None):
+            k = lahetys["query"]
+            return {"data": {"x": [] if "2026-12-21" not in k else hki if "HKI" in k else tavara}}, None
+        a, nyt = aikataulut.Aikataulut(hae), aikataulut.aika("2026-12-21T10:45:00Z")
+        self.assertEqual(a.pari("2026-12-21", 60001, nyt)[1:], (1, True))
+        self.assertEqual(a.pari("2026-12-21", 60002, nyt)[1:], (3, False))
+        self.assertEqual([(x.asema, x.raide, x.nro, x.saapunut) for x in a.seisonnat(nyt)], [("IMT", "605", 2002, True), ("IMT", "605", 2001, False)])
+
+    def test_kaannettyna(self):
+        j = liikenne.kaannettyna([liikenne.SR2, liikenne.KERROSVAUNU, liikenne.perin(liikenne.OHJAUSVAUNU)])
+        self.assertEqual([v.malli for v in j], [liikenne.OHJAUSVAUNU.malli, liikenne.KERROSVAUNU.malli, liikenne.SR2.malli])
+        self.assertFalse(j[0].perä_edellä)
+
+    def test_rakennus_jaa_muokkaamatta(self):
+        ky, kx = 111412.0, 111412.0 * math.cos(math.radians(60.2))
+        q = lambda x, y: (60.2 + y / ky, 24.9 + x / kx)
+        talo = [q(0, 0), q(40, 0), q(40, 30), q(0, 30)]
+
+        def rivi(x0, x1, y):
+            (a, b), (c, d) = q(x0, y), q(x1, y)
+            return (f'  <Rectangle width="5.4" falloff="14.0" latitude="{a:.8f}" longitude="{b:.8f}" altitude="10.000" '
+                    f'latitude2="{c:.8f}" longitude2="{d:.8f}" altitude2="12.000" priority="0" surface="x" precision="TRUE"/>')
+        u = [maasto.KAISTALE.search(x) for x in maasto.rajaa_rakennukset([rivi(-100, 100, 15)], [talo])]
+        for m in u:
+            for i in (8, 14):
+                x = (float(m[i]) - 24.9) * kx
+                self.assertFalse(-3 < x < 43)
+        self.assertAlmostEqual(float(u[0][10]), 10, delta=.01)
+        self.assertAlmostEqual(float(u[-1][16]), 12, delta=.01)
+        self.assertEqual(maasto.rajaa_rakennukset([rivi(-100, 100, 200)], [talo]), [rivi(-100, 100, 200)])
+        vieressa = maasto.KAISTALE.search(maasto.rajaa_rakennukset([rivi(5, 35, 40)], [talo])[0])
+        self.assertLess(float(vieressa[4]), 14)
 
 
 if __name__ == "__main__":

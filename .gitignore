@@ -8,6 +8,7 @@ data/*
 !data/valtarata.json.gz
 !data/skoldvik.json
 !data/geoidi.json
+!data/rakennukset.json
 !data/suomen_ruudut.json
 !data/ratapihat/
 tulokset/

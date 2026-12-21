@@ -22,9 +22,12 @@ KAANNOS = math.cos(math.radians(30))  # vaihteessa ei voi kääntyä jyrkemmin
 SOLU = (0.001, 0.002)      # hakuruudukon solu, noin 110 m
 
 
-def pyyda(url, aika=60):
-    """Palauttaa (json, palvelimen kellonaika tai None)."""
-    p = urllib.request.Request(url, headers={"Accept-Encoding": "gzip", "Digitraffic-User": "kiskoilla"})
+def pyyda(url, aika=60, lahetys=None):
+    """Palauttaa (json, palvelimen kellonaika tai None). lahetys: pyynnön sisältö (POST)."""
+    otsikot = {"Accept-Encoding": "gzip", "Digitraffic-User": "kiskoilla"}
+    if lahetys is not None:
+        otsikot["Content-Type"] = "application/json"
+    p = urllib.request.Request(url, None if lahetys is None else json.dumps(lahetys).encode(), otsikot)
     with urllib.request.urlopen(p, timeout=aika) as v:
         b = v.read()
         if v.headers.get("Content-Encoding") == "gzip":
@@ -40,7 +43,10 @@ def ruudut(lat, lon, sade_m):
             for j in range(math.floor((lon - b) / RUUTU[1]), math.floor((lon + b) / RUUTU[1]) + 1)]
 
 
-def hae_ruutu(nimi, ruutu):
+KENTAT = ("tunniste", "nimi", "ylittavatRaiteet", "alittavatRaiteet", "paaraide", "sahkoistetty", "korkeus", "puoli")
+
+
+def hae_ruutu(nimi, ruutu, kentat=KENTAT):
     """Infra-rajapinnan kohteet yhdestä ruudusta; tulos säilyy levyllä."""
     RUUDUT.mkdir(parents=True, exist_ok=True)
     tied = RUUDUT / f"{nimi}_v2_{ruutu[0]}_{ruutu[1]}.json"
@@ -54,7 +60,6 @@ def hae_ruutu(nimi, ruutu):
         if tied.exists():  # vanha tieto on parempi kuin ei mitään
             return json.loads(tied.read_text(encoding="utf8"))
         raise
-    kentat = ("tunniste", "nimi", "ylittavatRaiteet", "alittavatRaiteet", "paaraide", "sahkoistetty", "korkeus", "puoli")
     kohteet = [{"geometry": {"type": "MultiLineString", "coordinates": viivat(k)},
                 "properties": {n: k["properties"].get(n) for n in kentat}} for k in d["features"]]
     tied.write_text(json.dumps(kohteet), encoding="utf8")
@@ -70,6 +75,23 @@ def laajuus(kohde):
     lat, lon = [c[0] for c in p], [c[1] for c in p]  # (lat, lon)
     ky, kx = metreina(lat[0])
     return math.hypot((max(lat) - min(lat)) * ky, (max(lon) - min(lon)) * kx)
+
+
+def hae_tunnukset(ruutu):
+    """Raiteiden nimet ("IMT 605") yhdestä ruudusta: {tunniste: tunnus}. Tulos säilyy levyllä."""
+    tied = RUUDUT / f"raidetunnukset_{ruutu[0]}_{ruutu[1]}.json"
+    if tied.exists() and time.time() - tied.stat().st_mtime < MAX_IKA:
+        return json.loads(tied.read_text(encoding="utf8"))
+    la, lo = ruutu[0] * RUUTU[0], ruutu[1] * RUUTU[1]
+    try:
+        d, _ = pyyda(f"{API}/raiteet.geojson?srsName=epsg:4326&propertyName=tunniste,tunnus&bbox="
+                     f"{la:.4f},{lo:.4f},{la + RUUTU[0]:.4f},{lo + RUUTU[1]:.4f}", 60)
+    except OSError:  # ilman nimiä vaunut vain arvotaan
+        return json.loads(tied.read_text(encoding="utf8")) if tied.exists() else {}
+    t = {k["properties"]["tunniste"]: k["properties"].get("tunnus") or "" for k in d["features"]}
+    RUUDUT.mkdir(parents=True, exist_ok=True)
+    tied.write_text(json.dumps(t), encoding="utf8")
+    return t
 
 
 def lataa_verkko(lista):

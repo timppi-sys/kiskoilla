@@ -798,7 +798,7 @@ def konttivaunu(laji):
 def kate_maalaus():
     a, h = Atlas(KATE_P), KATE_P / 2
     v = (158, 156, 146)
-    pohjamaali(a, v, 3.7, 1.15, (122, 121, 115), (80, 70, 64))
+    pohjamaali(a, v, 3.7, 1.15, (54, 51, 49), (80, 70, 64))
     k = a.kylki
     for x in np.arange(-h + .6, h, 1.35):
         k.viiva(x, 1.2, 3.68, (146, 146, 140), .07)
@@ -815,7 +815,7 @@ def kate_maalaus():
 
 def katevaunu(a, hieno):
     m, h = Malli(a), KATE_P / 2 - .45
-    kori(m, -h, h, profiili(1.5, 1.12, 3.65, 4.3), n=2 if hieno else 1)
+    kori(m, -h, h, profiili(1.5, 1.12, 3.65, 4.3), n=2 if hieno else 1, kansi="tumma")
     for s in (-1, 1):
         m.teli(s * 8.3, 1.8, .92, hieno)
         m.puskurit(s * h, s)
@@ -842,12 +842,17 @@ def hake_maalaus():
 def hakevaunu(a, hieno):
     m, h = Malli(a), HAKE_P / 2 - .45
     kori(m, -h, h, [(1.15, 1.45), (3.6, 1.5)], n=1, kk=(.03, .03), kp=(.03, .03), kansi="tumma")
-    x = np.linspace(-h + .15, h - .15, 9 if hieno else 5)
-    z = [3.55] + [3.85 + .16 * math.sin(2.4 * i) for i in range(1, len(x) - 1)] + [3.55]
-    for i in range(len(x) - 1):  # kuorma harjana laitojen välissä
-        p = [(x[i], -1.4, 3.58), (x[i], 0, z[i]), (x[i], 1.4, 3.58), (x[i + 1], 1.4, 3.58), (x[i + 1], 0, z[i + 1]), (x[i + 1], -1.4, 3.58)]
-        m.taso([p[1], p[0], p[5], p[4]][::-1], "puu", True)
-        m.taso([p[2], p[1], p[4], p[3]][::-1], "puu", True)
+    # Kuorma on yksi pehmeä kasa. Pinta tehdään vain kerran: kaksi pintaa samassa kohdassa näkyisi shakkiruudukkona.
+    x, y = np.linspace(-h + .1, h - .1, 25 if hieno else 7), np.linspace(-1.4, 1.4, 9 if hieno else 5)
+
+    def pinta(f, r):
+        reuna = min(1, (h - .1 - abs(f)) / 1.2) * (1 - (r / 1.4) ** 2)
+        return 3.62 + reuna * (.3 + .06 * math.sin(1.3 * f + 1) + .03 * math.sin(3.1 * f + 2 * r))
+    i = [[m.piste(f, r, pinta(f, r)) for r in y] for f in x]
+    for j in range(len(x) - 1):
+        for n in range(len(y) - 1):
+            q = ((j, n), (j, n + 1), (j + 1, n + 1), (j + 1, n))  # normaali ylös
+            m.tahko([i[c][d] for c, d in q], [a.uv_katto("oranssi", x[c], y[d]) for c, d in q], True)
     m.laatikko(-h + .2, h - .2, -1.0, 1.0, .85, 1.15, "ruoste")
     for s in (-1, 1):
         m.teli(s * 4.5, 1.8, .92, hieno)
